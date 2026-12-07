@@ -82,6 +82,15 @@ class AutoCalendar(LotrCog):
             f'{"Updated" if entry else "Registered"} {bu.genitive(name)} birthday to be: '
             f'{day}.{month} ({timezone}).')
 
+    def delete_birthday(self, uid: int) -> bool:
+        entry = self.get_birthday_by_uid(uid)
+        if entry is None:
+            return False
+
+        self.caches['birthdays'].remove(entry)
+        self.logger.info('Removed birthday registration for user %s.', uid)
+        return True
+
     def get_birthday_by_uid(self, uid):
         if uid not in [x[3] for x in self.caches['birthdays']]:
             return None
@@ -248,6 +257,16 @@ class AutoCalendar(LotrCog):
     @commands.cooldown(1, 180)
     async def register(self, ctx):
         await RegisterView(ctx, self).run()
+
+    @du.category_check('privileged')
+    @birthday.command()
+    async def delete(self, ctx):
+        if not self.delete_birthday(ctx.author.id):
+            await ctx.send(
+                f'{self.bot.options["discord"]["indicators"][0]} You do not have a registered birthday to delete.')
+            return
+
+        await ctx.send(f'{self.bot.options["discord"]["indicators"][1]} Your birthday registration was deleted.')
 
 
 class RegisterView(ui.View):

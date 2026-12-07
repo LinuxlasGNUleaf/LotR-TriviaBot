@@ -3,6 +3,7 @@ discord.py>=2.7.1
 matplotlib>=3.11.2
 asyncpraw>=8.0.3
 PyYAML>=6.0.3
+tzdata>=2025.2
 inflect>=7.6.0
 word2number>=1.1
 openpyxl>=3.1.5
