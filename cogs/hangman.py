@@ -24,7 +24,7 @@ class Hangman(LotrCog):
         self.patterns = [re.compile(pattern) for pattern in self.options['ignored_regex']]
 
     @du.category_check('minigames')
-    @commands.command(name='hangman')
+    @commands.hybrid_command(name='hangman')
     async def create_hangman_game(self, ctx):
         """
         hangman game with ME-related characters and places
@@ -44,13 +44,13 @@ class Hangman(LotrCog):
         ind = 0
 
         h_embed = create_hangman_embed(
-            ctx.message.author, word, game_states[0], 0, [], True)
+            ctx.author, word, game_states[0], 0, [], True)
         hangman = await ctx.send(embed=h_embed)
 
         def check(chk_msg):
-            return chk_msg.author == ctx.message.author and chk_msg.channel == ctx.channel
+            return chk_msg.author == ctx.author and chk_msg.channel == ctx.channel
 
-        self.bot.blocked_users.append(ctx.message.author.id)
+        self.bot.blocked_users.append(ctx.author.id)
 
         while True:
             try:
@@ -62,9 +62,9 @@ class Hangman(LotrCog):
 
             except asyncio.TimeoutError:
                 h_embed = create_hangman_embed(
-                    ctx.message.author, word, end_states[0], 8, used_chars, False)
+                    ctx.author, word, end_states[0], 8, used_chars, False)
                 await hangman.edit(embed=h_embed)
-                await ctx.send('Game over! You took too long to answer!')
+                await ctx.channel.send('Game over! You took too long to answer!')
                 break
 
             for char in msg:
@@ -76,9 +76,9 @@ class Hangman(LotrCog):
 
             if ind > max_ind:
                 h_embed = create_hangman_embed(
-                    ctx.message.author, word, end_states[0], 8, used_chars, False)
+                    ctx.author, word, end_states[0], 8, used_chars, False)
                 await hangman.edit(embed=h_embed)
-                await ctx.send('Game over! You lost all your lives!')
+                await ctx.channel.send('Game over! You lost all your lives!')
                 break
 
             for char in word_condensed:
@@ -86,9 +86,9 @@ class Hangman(LotrCog):
                     break
             else:
                 h_embed = create_hangman_embed(
-                    ctx.message.author, word, end_states[1], 0, used_chars, False)
+                    ctx.author, word, end_states[1], 0, used_chars, False)
                 await hangman.edit(embed=h_embed)
-                await ctx.send('Congratulations! You won the game!')
+                await ctx.channel.send('Congratulations! You won the game!')
                 break
 
             h_embed = create_hangman_embed(

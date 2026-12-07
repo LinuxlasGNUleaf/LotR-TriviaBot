@@ -1,7 +1,9 @@
 import asyncio
 import random
+from typing import Optional
 
 import discord
+from discord import app_commands
 from discord.ext import commands
 
 import backend_utils
@@ -20,15 +22,20 @@ class QuoteBattle(LotrCog):
     @du.category_check('battles')
     @du.channel_busy_check()
     @commands.guild_only()
-    @commands.command(name='quotebattle',
-                      aliases=['qbattle', 'qb', 'quote-battle', 'quotefight', 'qfight', 'qf', 'battle'])
-    async def quote_battle_handler(self, ctx):
-        """
-        starts a quote battle with subsequent voting
-        """
+    @app_commands.describe(opponent='Choose who to challenge.')
+    @commands.hybrid_command(name='battle',
+                             aliases=['quotebattle', 'qbattle', 'qb', 'quote-battle',
+                                      'quotefight', 'qfight', 'qf'])
+    async def quote_battle_handler(self, ctx, opponent: Optional[discord.Member] = None):
+        """Challenge a member to a quote battle."""
+        if ctx.interaction and opponent is None:
+            await ctx.send('Choose an opponent with the `opponent` option.', ephemeral=True)
+            return
+
         server = ctx.guild
 
-        result, players = await du.handle_ready_check(self, ctx, player_count=2)
+        result, players = await du.handle_ready_check(
+            self, ctx, player_count=2, players=[opponent] if opponent else None)
 
         if not result:
             return
@@ -42,7 +49,7 @@ class QuoteBattle(LotrCog):
         random.shuffle(players)
         act_player = players[0]
         first_round = True
-        await ctx.send(
+        await ctx.channel.send(
             f'Welcome to the epic quote battle between {players[0].mention} and {players[1].mention}!\n{act_player.nick if act_player.nick else act_player.display_name} starts! Prepare for battle!')
 
         while rounds_left > 0:
@@ -50,20 +57,21 @@ class QuoteBattle(LotrCog):
                 msg = await self.bot.wait_for('message', check=quote_check,
                                               timeout=self.options['timeout'] // 2)
             except asyncio.TimeoutError:
-                msg = await ctx.send(f'Careful {act_player.mention}, half of your time to respond has passed!',
-                                     delete_after=30)
+                await ctx.channel.send(f'Careful {act_player.mention}, half of your time to respond has passed!',
+                                       delete_after=30)
                 try:
-                    await self.bot.wait_for('message', check=quote_check,
-                                            timeout=self.options['timeout'] // 2)
+                    msg = await self.bot.wait_for('message', check=quote_check,
+                                                  timeout=self.options['timeout'] // 2)
                 except asyncio.TimeoutError:
-                    await ctx.send('You did not answer in time. The battle ended.')
+                    await ctx.channel.send('You did not answer in time. The battle ended.')
                     break
 
             if first_round:
                 if msg.author.id == act_player.id:
                     first_round = False
                 else:
-                    await ctx.send(f'Hey, wait for {act_player.display_name} to start the battle!', delete_after=10)
+                    await ctx.channel.send(f'Hey, wait for {act_player.display_name} to start the battle!',
+                                           delete_after=10)
                     await msg.delete()
                     continue
 
@@ -71,7 +79,7 @@ class QuoteBattle(LotrCog):
                 rounds_left -= 1
                 act_player = msg.author
                 if rounds_left == orig_rounds // 2:
-                    await ctx.send(f'Half-time! {rounds_left} rounds to go!')
+                    await ctx.channel.send(f'Half-time! {rounds_left} rounds to go!')
                 if rounds_left == 0:
                     await asyncio.sleep(60)
 
@@ -80,11 +88,11 @@ class QuoteBattle(LotrCog):
 
         msg_text = 'The quote battle between {} and {} ended.\n{} :one: for {} and :two: for {}'
         if server.id in self.options['voting_roles']:
-            score_msg = await ctx.send(msg_text.format(players[0].display_name, players[1].display_name,
-                                                       f"Hey <@&{self.options['voting_roles'][server.id]}>, vote",
-                                                       players[0].mention, players[1].mention))
+            score_msg = await ctx.channel.send(msg_text.format(players[0].display_name, players[1].display_name,
+                                                               f"Hey <@&{self.options['voting_roles'][server.id]}>, vote",
+                                                               players[0].mention, players[1].mention))
         else:
-            score_msg = await ctx.send(
+            score_msg = await ctx.channel.send(
                 msg_text.format(players[0].display_name, players[1].display_name, 'Vote', players[0].mention,
                                 players[1].mention))
 
@@ -122,30 +130,37 @@ class QuoteBattle(LotrCog):
 
             ret_str = f'The vote for the battle between {players[0].mention} and {players[1].mention} concluded.\n'
             if voting[0] == voting[1]:
-                await ctx.send(ret_str + 'Draw! Congratulations, both of you did well!')
+                await ctx.channel.send(ret_str + 'Draw! Congratulations, both of you did well!')
             else:
                 winner = voting[0] < voting[1]
-                await ctx.send(
+                await ctx.channel.send(
                     ret_str + f'{players[winner].mention} wins the quote battle {max(voting)}:{min(voting)}! What a fight!')
 
         except discord.errors.HTTPException:
-            await ctx.send(backend_utils.bool_emoji(
+            await ctx.channel.send(backend_utils.bool_emoji(
                 False) + ' An error occurred while counting the votes. Sorry for that. You can probably figure out who won yourself ;)')
 
     @commands.guild_only()
     @commands.has_permissions(manage_channels=True)
-    @commands.command()
-    async def quoteday(self, ctx):
-        state = ctx.message.content.split(' ')[-1].lower()
+    @app_commands.describe(mode='Choose the Quote Day action.')
+    @app_commands.choices(mode=[
+        app_commands.Choice(name='Status', value='status'),
+        app_commands.Choice(name='Start', value='start'),
+        app_commands.Choice(name='Stop', value='stop'),
+    ])
+    @commands.hybrid_command()
+    async def quoteday(self, ctx, mode: str = 'status'):
+        """Start, stop, or check Quote Day in this server."""
+        state = mode.lower()
 
-        if state == 'off' or state == 'stop':
+        if state in ('off', 'stop'):
             if ctx.guild.id in self.caches['quoteday']:
                 del self.caches['quoteday'][ctx.guild.id]
             await ctx.send(':sunrise_over_mountains: Quoteday ended.')
-        elif state == 'on' or state == 'start':
+        elif state in ('on', 'start'):
             self.caches['quoteday'][ctx.guild.id] = True
             await ctx.send(':tada: Quoteday started! Everyone now has to attach images to their messages!')
-        elif state == 'quoteday':
+        elif state in ('status', 'quoteday'):
             await ctx.send(
                 f'Quoteday status for this server: {backend_utils.bool_emoji(self.caches["quoteday"].get(ctx.guild.id, False))}')
         else:

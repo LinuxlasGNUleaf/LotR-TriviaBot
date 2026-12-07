@@ -4,10 +4,21 @@ import os
 from datetime import datetime
 
 import discord
+from discord import app_commands
 import yaml
 from discord.ext import commands, tasks
 
 import backend_utils as bu
+
+
+class LotrCommandTree(app_commands.CommandTree):
+    async def interaction_check(self, interaction: discord.Interaction) -> bool:
+        if interaction.user.bot or interaction.user.id in self.client.blocked_users:
+            await interaction.response.send_message(
+                'You already have an active game. Finish it before starting another command.',
+                ephemeral=True)
+            return False
+        return True
 
 
 class LotrBot(commands.Bot):
@@ -48,7 +59,8 @@ class LotrBot(commands.Bot):
         super().__init__(
             command_prefix=config['discord']['prefix'],
             intents=intents,
-            case_insensitive=True
+            case_insensitive=True,
+            tree_cls=LotrCommandTree
         )
 
     async def start(self, _, reconnect: bool = True):
@@ -65,6 +77,10 @@ class LotrBot(commands.Bot):
         # establish connection
         self.logger.info("Logging in and connecting to gateway...")
         await super().start(token=self.tokens['discord'][0], reconnect=reconnect)
+
+    async def setup_hook(self):
+        synced_commands = await self.tree.sync()
+        self.logger.info('synchronized %s global application commands.', len(synced_commands))
 
     async def load_cogs(self, cog_list=None):
         cog_list = cog_list if cog_list else self.get_fs_cogs()

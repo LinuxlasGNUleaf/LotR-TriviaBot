@@ -81,6 +81,11 @@ discord:
       `on`,`off`,`reset`
       Note: `reset` deletes the server/channel-preference, which makes the bot fall back to the next layer (see attached image)
 
+      **Slash commands:**
+      - `/settings show`
+      - `/settings channel [category] [mode]`
+      - `/settings server [category] [mode]`
+
     # list of config categories (for internal use only, don't edit)
     categories:
       - autoscript

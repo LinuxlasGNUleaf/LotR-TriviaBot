@@ -4,10 +4,26 @@ import typing
 from datetime import datetime
 
 import discord
+from discord import app_commands
 from discord.ext import commands, tasks
 
 import discord_utils as du
 from template_cog import LotrCog
+
+
+SETTING_CATEGORY_CHOICES = [
+    app_commands.Choice(name='AutoScript', value='autoscript'),
+    app_commands.Choice(name='Memes', value='memes'),
+    app_commands.Choice(name='Minigames', value='minigames'),
+    app_commands.Choice(name='Lore', value='lore'),
+    app_commands.Choice(name='Battles', value='battles'),
+    app_commands.Choice(name='Privileged', value='privileged'),
+]
+SETTING_MODE_CHOICES = [
+    app_commands.Choice(name='On', value='on'),
+    app_commands.Choice(name='Off', value='off'),
+    app_commands.Choice(name='Reset', value='reset'),
+]
 
 
 class Utils(LotrCog):
@@ -23,8 +39,9 @@ class Utils(LotrCog):
         self.autopresence.start()
 
     @commands.is_owner()
-    @commands.command()
-    async def reload(self, ctx, cog: typing.Optional[str] = ''):
+    @app_commands.describe(cog='Name of one cog to reload; omit to reload all.')
+    @commands.hybrid_command()
+    async def reload(self, ctx, cog: typing.Optional[str] = None):
         """
         reloads all or one specific cog
         """
@@ -47,6 +64,9 @@ class Utils(LotrCog):
         embed_msg = await ctx.send(embed=embed)
 
         result = await self.bot.reload_cogs(cog_list)
+        synced_commands = await self.bot.tree.sync()
+        self.logger.info('synchronized %s global application commands after reloading cogs.',
+                         len(synced_commands))
         for cog, status in result.items():
             if status == 'OK':
                 name = ':white_check_mark: Reloaded:'
@@ -78,7 +98,7 @@ class Utils(LotrCog):
         await self.bot.wait_until_ready()
 
     @commands.cooldown(1, 60)
-    @commands.command()
+    @commands.hybrid_command()
     async def stats(self, ctx):
         """
         displays misc. statistics about the bot
@@ -110,11 +130,20 @@ class Utils(LotrCog):
         await ctx.send(embed=embed)
 
     @commands.has_permissions(manage_roles=True)
-    @commands.group(name='settings', aliases=['setting', 'config'], invoke_without_command=True)
+    @commands.hybrid_group(name='settings', aliases=['setting', 'config'], invoke_without_command=True)
     async def settings(self, ctx):
         """
         configures which categories are activated.
         """
+        await self._show_settings(ctx)
+
+    @commands.has_permissions(manage_roles=True)
+    @settings.command(name='show', aliases=['status'])
+    async def show_settings(self, ctx):
+        """Show the effective bot settings for this channel."""
+        await self._show_settings(ctx)
+
+    async def _show_settings(self, ctx):
         # user wants to see the config embed:
         embed = discord.Embed(
             title=f'Config for #{ctx.channel} in {ctx.guild}')
@@ -137,33 +166,38 @@ class Utils(LotrCog):
                             value=f'Server: {server_setting} Channel: {channel_setting} Effective: {effective}',
                             inline=False)
         embed.set_footer(
-            text=f'Tip: If you want to change the settings, you need to provide arguments. Type `{self.bot.options["discord"]["prefix"][0]} settings help` for more info.')
+            text='Use `/settings channel` or `/settings server` to change settings.')
         await ctx.send(embed=embed)
 
     @commands.has_permissions(manage_roles=True)
+    @app_commands.describe(category='Which bot category to configure.', mode='Enable, disable, or reset this setting.')
+    @app_commands.choices(category=SETTING_CATEGORY_CHOICES, mode=SETTING_MODE_CHOICES)
     @settings.command(name='channel', aliases=['c', 'ch', 'local'])
-    async def channel_settings(self, ctx, *args):
+    async def channel_settings(self, ctx, category: str, mode: str):
         """
         selects settings for the channel
         """
-        await self.edit_settings(ctx, args, True)
+        await self.edit_settings(ctx, (category, mode), True)
 
     @commands.has_permissions(manage_roles=True)
+    @app_commands.describe(category='Which bot category to configure.', mode='Enable, disable, or reset this setting.')
+    @app_commands.choices(category=SETTING_CATEGORY_CHOICES, mode=SETTING_MODE_CHOICES)
     @settings.command(name='server', aliases=['s', 'srv', 'global'])
-    async def server_settings(self, ctx, *args):
+    async def server_settings(self, ctx, category: str, mode: str):
         """
         selects settings for the server
         """
-        await self.edit_settings(ctx, args, False)
+        await self.edit_settings(ctx, (category, mode), False)
 
     @commands.has_permissions(manage_roles=True)
-    @settings.command(name='info', aliases=['?'], invoke_without_command=True)
+    @settings.command(name='help', aliases=['info', '?'])
     async def help_settings(self, ctx):
         """
         displays info about the settings
         """
         categories_str = '`' + '`, `'.join(self.dc_settings_options['categories']) + '`'
         text = self.dc_settings_options['help'].format(self.bot.options['discord']['prefix'][0], categories_str)
+        text += '\n\nSlash commands: `/settings show`, `/settings channel`, `/settings server`.'
         await ctx.send(text, file=discord.File('assets/infographic1.png'))
 
     async def edit_settings(self, ctx, args, channel_mode):
@@ -242,7 +276,7 @@ class Utils(LotrCog):
                 '*\'You cannot wield it. None of us can.\'* ~Aragorn\nYou lack permission to use this command!')
 
         elif isinstance(error, du.ChannelBusy):
-            if ctx.channel.permissions_for(ctx.guild.me).manage_messages:
+            if error.orig_message and ctx.channel.permissions_for(ctx.guild.me).manage_messages:
                 await error.orig_message.delete()
             await ctx.send(
                 f'{self.bot.options["discord"]["indicators"][0]} This channel is currently busy. Try again when no event is currently taking place.',
@@ -255,7 +289,6 @@ class Utils(LotrCog):
 
         else:
             raise error
-
 
 async def setup(bot):
     await bot.add_cog(Utils(bot))

@@ -6,6 +6,7 @@ from io import BytesIO
 from zoneinfo import ZoneInfo, ZoneInfoNotFoundError
 
 import discord.errors
+from discord import app_commands
 from discord import ui
 from discord.ext import tasks, commands
 
@@ -170,34 +171,46 @@ class AutoCalendar(LotrCog):
         await self.bot.wait_until_ready()
 
     @du.category_check('privileged')
-    @commands.group(invoke_without_command=True)
-    async def birthday(self, ctx, member: typing.Optional[discord.Member]):
+    @commands.hybrid_group(invoke_without_command=True)
+    async def birthday(self, ctx, member: typing.Optional[discord.Member] = None):
         if member:
-            entry = self.get_birthday_by_uid(member.id)
-            if not entry:
-                await ctx.send(
-                    f'{self.bot.options["discord"]["indicators"][0]} This member has not registered their birthday yet.')
-                return
-            month, day, name, uid, timezone = entry
-            embed = self.create_birthday_embed(
-                name=member.name,
-                month=month,
-                day=day,
-                timezone=timezone,
-                avatar=member.avatar
-            )
-            await ctx.send(embed=embed)
+            await self._show_birthday(ctx, member)
             return
         if ctx.author.id in [231149928393474049, 1026853505245384785]:
             await ctx.send(
                 f"**I swear to god {ctx.author.mention} if you don't use the commands I provide to you I will haunt your dreams.**")
         cmds = f'`{"`, `".join(self.options["subcommands"])}`'
         await ctx.send(
-            f"If you want to fetch the birthday of someone, use `birthday @user` with a user __from this server__.\nThe following subcommands are available:\n{cmds}")
+            f"If you want to fetch the birthday of someone, use `/birthday user` or `birthday @user` with a user __from this server__.\nThe following subcommands are available:\n{cmds}")
+
+    async def _show_birthday(self, ctx, member: discord.Member):
+        entry = self.get_birthday_by_uid(member.id)
+        if not entry:
+            await ctx.send(
+                f'{self.bot.options["discord"]["indicators"][0]} This member has not registered their birthday yet.')
+            return
+        month, day, name, uid, timezone = entry
+        embed = self.create_birthday_embed(
+            name=member.name,
+            month=month,
+            day=day,
+            timezone=timezone,
+            avatar=member.avatar
+        )
+        await ctx.send(embed=embed)
 
     @du.category_check('privileged')
+    @app_commands.describe(member='The member whose registered birthday to look up.')
+    @birthday.command(name='user')
+    async def birthday_user(self, ctx, member: discord.Member):
+        """Look up a member's registered birthday."""
+        await self._show_birthday(ctx, member)
+
+    @du.category_check('privileged')
+    @commands.guild_only()
     @birthday.command(aliases=['list', 'download', 'get'])
     async def calendar(self, ctx):
+        """Download the server birthday calendar."""
         now = datetime.now()
         event_str = ""
         for month, day, name, _, _ in self.caches['birthdays']:
@@ -224,8 +237,9 @@ class AutoCalendar(LotrCog):
             await ctx.send(file=discord.File(fp=buffer, filename=filename))
 
     @du.category_check('privileged')
-    @birthday.command(aliases=['next'])
+    @birthday.command(name='next', aliases=['upcoming'])
     async def upcoming(self, ctx):
+        """Show the next registered birthday."""
         # calculate the next birthday dates for each registered user
         dates = [(get_next_date(month, day, timezone), name, uid, timezone)
              for month, day, name, uid, timezone in self.caches['birthdays']]
@@ -261,6 +275,7 @@ class AutoCalendar(LotrCog):
     @du.category_check('privileged')
     @birthday.command()
     async def delete(self, ctx):
+        """Delete your registered birthday."""
         if not self.delete_birthday(ctx.author.id):
             await ctx.send(
                 f'{self.bot.options["discord"]["indicators"][0]} You do not have a registered birthday to delete.')

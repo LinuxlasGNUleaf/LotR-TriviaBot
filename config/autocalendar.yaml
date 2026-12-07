@@ -53,10 +53,11 @@ registration:
   unicode_emoji: '🎂'
 
 subcommands:
+  - user
   - register
   - next
   - delete
-  - download
+  - calendar
 
 # ics calendar settings
 ics:

@@ -29,7 +29,7 @@ class Trivia(LotrCog):
         super().__init__(bot)
 
     @du.category_check('minigames')
-    @commands.command(name='profile', aliases=['tp', 'tstat'])
+    @commands.hybrid_command(name='profile', aliases=['tp', 'tstat'])
     async def display_profile(self, ctx):
         """
         displays the user's profile (concerning the trivia minigame)
@@ -37,7 +37,7 @@ class Trivia(LotrCog):
         user = ctx.author
         if user.id not in self.caches['scores']:
             await ctx.send(
-                f'You have to play a game of trivia before a profile can be generated! Use the `trivia` command to take a quiz!')
+                'You have to play a game of trivia before a profile can be generated! Use `/quiz` to take a quiz!')
             return
 
         embed = discord.Embed(title=f'{bu.genitive(user.display_name)} profile')
@@ -58,15 +58,17 @@ class Trivia(LotrCog):
         await ctx.send(embed=embed)
 
     @du.category_check('minigames')
-    @commands.command(name='trivia', aliases=['tr', 'quiz'])
+    @commands.hybrid_command(name='quiz', aliases=['trivia', 'tr'])
     async def trivia_quiz(self, ctx):
         """
         a multiple-choice trivia quiz with ME-related questions
         """
+        if ctx.interaction:
+            await ctx.interaction.response.defer()
         TriviaView(ctx, self)
 
     @du.category_check('minigames')
-    @commands.command(name='scoreboard')
+    @commands.hybrid_command(name='board', aliases=['scoreboard'])
     @commands.guild_only()
     async def display_scoreboard(self, ctx):
         """
@@ -105,11 +107,11 @@ class Trivia(LotrCog):
             title = f'Top {count} Trivia Players in *{ctx.guild}*'
         elif count == 1:
             await ctx.send(
-                f'More than one person has to do a trivia quiz before a scoreboard can be generated. To see you own stats instead, use the `profile` command.')
+                'More than one person has to do a trivia quiz before a scoreboard can be generated. To see your own stats instead, use `/profile`.')
             return
         else:
             await ctx.send(
-                f'You have to play a game of trivia before a scoreboard can be generated! Use the `trivia` command to take a quiz!')
+                'You have to play a game of trivia before a scoreboard can be generated! Use `/quiz` to take a quiz!')
             return
 
         # finish the scoreboard embed

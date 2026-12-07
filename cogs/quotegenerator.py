@@ -2,6 +2,7 @@ import random
 
 import discord
 import yaml
+from discord import app_commands
 from discord.ext import commands
 
 import discord_utils as du
@@ -16,9 +17,16 @@ class QuoteGenerator(LotrCog):
     def __init__(self, bot):
         super().__init__(bot)
 
+    @app_commands.describe(characters='Enter 1-6 names separated by commas.')
     @du.category_check('minigames')
-    @commands.command(aliases=['qgen', 'quotegen', 'story', 'sgen'])
-    async def quote(self, ctx, *players):
+    @commands.hybrid_command(name='quote', aliases=['qgen', 'quotegen', 'story', 'sgen'])
+    async def quote(self, ctx, characters: str):
+        """Generate a random quote featuring one to six characters."""
+        if ctx.interaction:
+            players = [name.strip() for name in characters.split(',') if name.strip()]
+        else:
+            players = characters.split()
+
         char_range = self.options['character_range']
         if len(players) not in range(char_range[0], char_range[1] + 1):
             await ctx.send(

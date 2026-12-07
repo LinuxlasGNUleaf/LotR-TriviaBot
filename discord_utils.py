@@ -34,12 +34,16 @@ def create_embed(title: str, author_field: tuple = None, content: str = None, em
     return embed
 
 
-async def handle_ready_check(cog, ctx, player_count=0):
+async def handle_ready_check(cog, ctx, player_count=0, players=None):
     # fetch the tagged user, exit conditions for bots / same user
-    players = [ctx.channel.guild.get_member(ctx.author.id), *ctx.message.mentions]
+    if players is None:
+        players = [ctx.channel.guild.get_member(ctx.author.id), *ctx.message.mentions]
+    else:
+        players = [ctx.author, *players]
+
     for player in players[1:][::-1]:
         if player.bot:
-            await ctx.send(':x: {} is a bot, so you can\'t tag them.')
+            await ctx.send(f':x: {player.mention} is a bot, so you can\'t challenge them.')
             players.remove(player)
         if player == ctx.author:
             await ctx.send(':x: You don\'t need to tag yourself.')
@@ -144,7 +148,7 @@ class ChannelBusy(commands.CheckFailure):
     custom error that is raised when the channel is currently busy
     """
 
-    def __init__(self, message: discord.Message):
+    def __init__(self, message: discord.Message | None = None):
         self.orig_message = message
         super().__init__()
 
@@ -172,7 +176,7 @@ def channel_busy_check():
 
     async def predicate(ctx):
         if ctx.channel.id in ctx.bot.busy_channels:
-            raise ChannelBusy(ctx.message)
+            raise ChannelBusy(None if ctx.interaction else ctx.message)
         else:
             return True
 
