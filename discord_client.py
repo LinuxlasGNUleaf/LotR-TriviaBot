@@ -76,7 +76,9 @@ class LotrBot(commands.Bot):
                     logging.info(f'attempting to load {cog_name}...')
                     await self.load_extension(cog)
                     self.running_cogs.append(cog)
+                    status[cog] = 'OK'
                 except commands.ExtensionFailed as exc:
+                    status[cog] = 'FAIL'
                     logging.error(f'{cog_name} failed with the following exception:')
                     with bu.LogManager(self.logger, logging.ERROR, 'EXCEPTION',
                                        self.options['logging']['log_width']):
@@ -111,10 +113,13 @@ class LotrBot(commands.Bot):
         load_status = await self.load_cogs(load_list)
         status = {}
         for cog in set(unload_list + load_list):
-            if cog in unload_list and load_list:
-                status[cog] = load_status[cog]
-            elif cog in load_list:
-                status[cog] = 'NEW'
+            if cog in load_list:
+                if cog in unload_list:
+                    status[cog] = load_status[cog]
+                else:
+                    status[cog] = 'NEW' if load_status[cog] == 'OK' else load_status[cog]
+            elif cog in unload_list:
+                status[cog] = 'N/A'
             else:
                 status[cog] = 'N/A'
         return status

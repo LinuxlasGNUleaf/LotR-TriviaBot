@@ -165,9 +165,9 @@ class QuoteBattle(LotrCog):
         if not msg.channel.permissions_for(msg.channel.guild.me).manage_messages:
             return
 
-        if du.is_category_allowed(msg, 'battles', self.bot.caches['discord_settings'],
-                                  self.bot.options['discord']['settings']['defaults'],
-                                  self.bot.logger):
+        if not du.is_category_allowed(msg, 'battles', self.bot.caches['discord_settings'],
+                                      self.bot.options['discord']['settings']['defaults'],
+                                      self.bot.logger):
             return
 
         valid = False
