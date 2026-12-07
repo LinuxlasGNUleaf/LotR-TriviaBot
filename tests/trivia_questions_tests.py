@@ -20,19 +20,20 @@ class TriviaQuestionsTests(unittest.TestCase):
     ]
 
     def test_parse(self):
-        with open(self.questions_file, 'r') as csvfile:
-            csv.reader(csvfile, delimiter=',', quotechar='"')
+        with open(self.questions_file, 'r', encoding='utf-8', newline='') as csvfile:
+            rows = list(csv.reader(csvfile, delimiter=',', quotechar='"'))
+        self.assertTrue(rows, 'No trivia questions found.')
 
     def test_number_of_arguments(self):
-        with open(self.questions_file, 'r') as csvfile:
+        with open(self.questions_file, 'r', encoding='utf-8', newline='') as csvfile:
             for i, entries in enumerate(csv.reader(csvfile, delimiter=',', quotechar='"')):
-                self.assertEqual(6, len(entries),
-                                 'Invalid number of arguments for this question:\n' + entries[1])
+                self.assertEqual(7, len(entries),
+                                 'Invalid number of columns for this question:\n' + entries[2])
 
     def test_sources(self):
-        with open(self.questions_file, 'r') as csvfile:
+        with open(self.questions_file, 'r', encoding='utf-8', newline='') as csvfile:
             for i, entries in enumerate(csv.reader(csvfile, delimiter=',', quotechar='"')):
-                source, question, *answers = entries
+                source, level, question, *answers = entries
                 self.assertFalse('source' in source.lower(),
                                  'Source not set for this question:\n' + question)
 
@@ -40,16 +41,16 @@ class TriviaQuestionsTests(unittest.TestCase):
                               'Source not in list of valid sources for this question:\n' + question)
 
     def test_format(self):
-        with open(self.questions_file, 'r') as csvfile:
+        with open(self.questions_file, 'r', encoding='utf-8', newline='') as csvfile:
             for i, entries in enumerate(csv.reader(csvfile, delimiter=',', quotechar='"')):
-                source, question, *answers = entries
+                source, level, question, *answers = entries
                 self.assertIn('?', question,
                               'No question mark in this question:\n' + question)
 
     def test_marked_answers(self):
-        with open(self.questions_file, 'r') as csvfile:
+        with open(self.questions_file, 'r', encoding='utf-8', newline='') as csvfile:
             for i, entries in enumerate(csv.reader(csvfile, delimiter=',', quotechar='"')):
-                source, question, *answers = entries
+                source, level, question, *answers = entries
                 count = 0
                 for item in answers:
                     if item.startswith('*'):

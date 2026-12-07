@@ -36,7 +36,6 @@ class QuotesTests(unittest.TestCase):
                     for sub_sub_category in self.sub_sub_categories:
                         self.assertIn(sub_sub_category, quotes[category][sub_category],
                                       f'Sub-sub-category "{sub_sub_category}" was not found!')
-                return
 
     def test_character_numbers(self):
         with open(self.quotes_file, 'r', encoding='utf-8') as qfile:
