@@ -20,7 +20,7 @@ class QuoteGenerator(LotrCog):
     @app_commands.describe(characters='Enter 1-6 names separated by commas.')
     @du.category_check('minigames')
     @commands.hybrid_command(name='quote', aliases=['qgen', 'quotegen', 'story', 'sgen'])
-    async def quote(self, ctx, characters: str):
+    async def quote(self, ctx, *, characters: str):
         """Generate a random quote featuring one to six characters."""
         if ctx.interaction:
             players = [name.strip() for name in characters.split(',') if name.strip()]
